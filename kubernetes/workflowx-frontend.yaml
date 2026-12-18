@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workflowx-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: workflowx-frontend
+  template:
+    metadata:
+      labels:
+        app: workflowx-frontend
+    spec:
+      containers:
+        - name: workflowx-frontend
+          image: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/workflowx-frontend:v1
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workflowx-frontend
+spec:
+  selector:
+    app: workflowx-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP

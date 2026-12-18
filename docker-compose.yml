@@ -1,0 +1,93 @@
+services:
+  identity-service:
+    build: ./services/identity-service
+    ports:
+      - "8001:8001"
+    restart: unless-stopped
+
+  organization-service:
+    build: ./services/organization-service
+    ports:
+      - "8002:8002"
+    restart: unless-stopped
+
+  workflow-definition-service:
+    build: ./services/workflow-definition-service
+    ports:
+      - "8003:8003"
+    restart: unless-stopped
+
+  request-service:
+    build: ./services/request-service
+    ports:
+      - "8004:8004"
+    restart: unless-stopped
+
+  workflow-engine:
+    build: ./services/workflow-engine
+    ports:
+      - "8005:8005"
+    environment:
+      REQUEST_URL: http://request-service:8004
+      RULES_URL: http://rules-engine:8006
+      TASK_URL: http://task-service:8007
+      AUDIT_URL: http://audit-service:8011
+      NOTIFY_URL: http://notification-service:8010
+    restart: unless-stopped
+
+  rules-engine:
+    build: ./services/rules-engine
+    ports:
+      - "8006:8006"
+    restart: unless-stopped
+
+  task-service:
+    build: ./services/task-service
+    ports:
+      - "8007:8007"
+    restart: unless-stopped
+
+  approval-service:
+    build: ./services/approval-service
+    ports:
+      - "8008:8008"
+    environment:
+      ENGINE_URL: http://workflow-engine:8005
+    restart: unless-stopped
+
+  document-service:
+    build: ./services/document-service
+    ports:
+      - "8009:8009"
+    restart: unless-stopped
+
+  notification-service:
+    build: ./services/notification-service
+    ports:
+      - "8010:8010"
+    restart: unless-stopped
+
+  audit-service:
+    build: ./services/audit-service
+    ports:
+      - "8011:8011"
+    restart: unless-stopped
+
+  reporting-service:
+    build: ./services/reporting-service
+    ports:
+      - "8012:8012"
+    environment:
+      REQUEST_URL: http://request-service:8004
+      TASK_URL: http://task-service:8007
+    restart: unless-stopped
+
+  workflowx-frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - request-service
+      - workflow-engine
+      - approval-service
+    restart: unless-stopped

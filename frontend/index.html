@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorkFlowX</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px Arial;background:#f3f5f9;color:#172033}
+header{background:#182b49;color:white;padding:22px 5%;display:flex;justify-content:space-between;align-items:center}
+main{max-width:1100px;margin:28px auto;padding:0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:white;border-radius:12px;padding:18px;box-shadow:0 2px 12px #14213d10;margin-bottom:16px}
+h2{margin-top:0;font-size:18px}input,select,textarea{width:100%;padding:10px;border:1px solid #ccd3df;border-radius:7px;margin:6px 0 12px}
+button{background:#2459a6;color:white;border:0;border-radius:7px;padding:10px 14px;cursor:pointer}button.secondary{background:#56657b}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101c2d;color:#d9e8ff;padding:12px;border-radius:8px;max-height:260px;overflow:auto}
+small{color:#667085}.stat{font-size:26px;font-weight:bold;color:#2459a6}.row{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><div><strong>WorkFlowX</strong><br><small style="color:#c9d6ea">Enterprise Workflow Automation</small></div><span>Local MVP · 12 microservices</span></header>
+<main>
+<div class="grid">
+<section class="card"><h2>1. Submit a request</h2>
+<label>Request title</label><input id="title" value="Laptop purchase request">
+<label>Description</label><textarea id="description">Requesting a laptop for project work.</textarea>
+<label>Request type</label><select id="type"><option value="purchase">Purchase</option><option value="software_access">Software access</option></select>
+<label>Amount (₹)</label><input id="amount" type="number" value="25000">
+<button onclick="submitRequest()">Submit & start workflow</button></section>
+<section class="card"><h2>2. Reporting snapshot</h2><div class="stat" id="total">—</div><small>Total requests</small><p id="stats">Load summary to view metrics.</p><button class="secondary" onclick="loadSummary()">Refresh summary</button></section>
+<section class="card"><h2>3. Pending tasks</h2><div id="tasks">Loading…</div><button class="secondary" onclick="loadTasks()">Refresh tasks</button></section>
+</div>
+<div class="grid">
+<section class="card"><h2>Requests</h2><button class="secondary" onclick="loadRequests()">Refresh requests</button><pre id="requests">[]</pre></section>
+<section class="card"><h2>Notifications</h2><button class="secondary" onclick="loadNotifications()">Refresh notifications</button><pre id="notifications">[]</pre></section>
+<section class="card"><h2>Audit trail</h2><button class="secondary" onclick="loadAudit()">Refresh audit</button><pre id="audit">[]</pre></section>
+</div>
+<section class="card"><h2>Activity / API response</h2><pre id="output">Ready. Submit a request to begin.</pre></section>
+</main>
+<script>
+const urls={req:"http://localhost:8004",engine:"http://localhost:8005",task:"http://localhost:8007",approval:"http://localhost:8008",report:"http://localhost:8012",notify:"http://localhost:8010",audit:"http://localhost:8011"};
+async function api(url,method="GET",body){let r=await fetch(url,{method,headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});let j=await r.json();if(!r.ok)throw new Error(JSON.stringify(j));return j}
+function out(x){document.getElementById("output").textContent=JSON.stringify(x,null,2)}
+async function submitRequest(){try{let req=await api(urls.req+"/requests","POST",{title:title.value,description:description.value,request_type:type.value,amount:Number(amount.value),requester:"Asha Rao",employee_id:"E100"});let started=await api(urls.engine+"/start/"+req.id,"POST",{});out({request:req,workflow:started});await refreshAll()}catch(e){out({error:e.message})}}
+async function loadTasks(){try{let ts=await api(urls.task+"/tasks?status=PENDING");document.getElementById("tasks").innerHTML=ts.length?ts.map(t=>`<div style="border-top:1px solid #eee;padding:10px 0"><b>${t.stage} approval</b><br><small>${t.request_id} · ${t.id}</small><div class="row" style="margin-top:8px"><button onclick="decide('${t.request_id}','${t.id}','${t.approver}','approved')">Approve</button><button class="secondary" onclick="decide('${t.request_id}','${t.id}','${t.approver}','rejected')">Reject</button></div></div>`).join(""):"No pending tasks"}catch(e){out(e.message)}}
+async function decide(rid,tid,approver,decision){try{let result=await api(urls.approval+"/approvals","POST",{request_id:rid,task_id:tid,approver,decision,comments:"Reviewed in WorkFlowX demo"});out(result);await refreshAll()}catch(e){out({error:e.message})}}
+async function loadRequests(){let x=await api(urls.req+"/requests");document.getElementById("requests").textContent=JSON.stringify(x,null,2)}
+async function loadNotifications(){let x=await api(urls.notify+"/notifications");document.getElementById("notifications").textContent=JSON.stringify(x,null,2)}
+async function loadAudit(){let x=await api(urls.audit+"/events");document.getElementById("audit").textContent=JSON.stringify(x,null,2)}
+async function loadSummary(){let x=await api(urls.report+"/summary");document.getElementById("total").textContent=x.total_requests;document.getElementById("stats").textContent=`Pending: ${x.pending_requests} · Approved: ${x.approved_requests} · Rejected: ${x.rejected_requests} · Pending tasks: ${x.pending_tasks}`}
+async function refreshAll(){await Promise.all([loadTasks(),loadRequests(),loadNotifications(),loadAudit(),loadSummary()])}
+refreshAll().catch(()=>{});
+</script>
+</body></html>
